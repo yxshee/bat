@@ -1466,6 +1466,68 @@ fn list_languages_does_not_panic_on_closed_stdout() {
 }
 
 #[test]
+fn list_languages_does_not_emit_leading_blank_line_when_wrapping() {
+    for width in ["1", "30", "40"] {
+        let output = bat()
+            .args([
+                "--list-languages",
+                "--paging=never",
+                "--color=never",
+                "--decorations=always",
+                "--terminal-width",
+                width,
+            ])
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        let stdout = from_utf8(&output).unwrap();
+
+        let actionscript_line = stdout
+            .lines()
+            .find(|line| line.starts_with("ActionScript"))
+            .expect("ActionScript entry present");
+        assert!(
+            actionscript_line.ends_with("as"),
+            "expected first extension on the same line at width {width}, got: {actionscript_line:?}"
+        );
+
+        let authorized_keys_line = stdout
+            .lines()
+            .find(|line| line.starts_with("Authorized Keys"))
+            .expect("Authorized Keys entry present");
+        assert!(
+            authorized_keys_line.contains("authorized_keys"),
+            "expected first extension on the same line at width {width}, got: {authorized_keys_line:?}"
+        );
+
+        let mut lines = stdout.lines();
+        let ada_line = lines
+            .find(|line| line.starts_with("Ada"))
+            .expect("Ada entry present");
+        assert!(
+            ada_line.contains("adb"),
+            "expected first extension on the same line at width {width}, got: {ada_line:?}"
+        );
+        if width != "40" {
+            let ada_cont = lines.next().expect("Ada continuation line present");
+            assert!(
+                ada_cont.starts_with(' ') && ada_cont.contains("ads"),
+                "expected subsequent extension to wrap at width {width}, got: {ada_cont:?}"
+            );
+        }
+
+        for line in stdout.lines() {
+            assert!(
+                !line.trim().is_empty(),
+                "unexpected blank line in --list-languages output at width {width}"
+            );
+        }
+    }
+}
+
+#[test]
 #[cfg_attr(
     any(not(feature = "git"), feature = "lessopen", target_os = "windows"),
     ignore

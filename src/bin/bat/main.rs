@@ -180,7 +180,9 @@ pub fn get_languages(config: &Config, config_dir: &Path, cache_dir: &Path) -> Re
             while let Some(word) = extension.next() {
                 // If we can't fit this word in, then create a line break and align it in.
                 let new_chars = word.len() + comma_separator.len();
-                if num_chars + new_chars >= desired_width {
+                // Avoid emitting a blank first line when the first extension itself
+                // does not fit in `desired_width`.
+                if num_chars > 0 && num_chars + new_chars >= desired_width {
                     num_chars = 0;
                     write!(result, "\n{:width$}{separator}", "", width = longest).ok();
                 }
